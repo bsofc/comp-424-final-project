@@ -14,10 +14,8 @@ EXACT = 0
 BETA = 1
 ALPHA = 2
 
-
 class SearchTimeout(Exception):
     pass
-
 
 @register_agent("student_agent")
 class StudentAgent(Agent):
@@ -28,7 +26,13 @@ class StudentAgent(Agent):
         self.time_margin = 0.20
         self.deadline = 0.0
         self.nodes_visited = 0
-        self.transpose = {}
+        
+# Transpose Table implementation:      
+# Codemia. 2026. Alpha-beta pruning with a transposition table and iterative deepening.
+# (March 11, 2026). Retrieved December 1, 2026 from
+# https://codemia.io/knowledge-hub/path/alpha-beta_prunning_with_transposition_table_iterative_deepening      
+        
+        self.transpose = {} 
 
     def step(self, board, reserves, player, opponent):
 
@@ -235,16 +239,13 @@ class StudentAgent(Agent):
 
             score = m.size * 10
             r, c = m.dest
-
-            
+          
             if own_list[r][c] == other_player:
                 score += 75 + (2, 5, 10)[int(size_list[r][c])]
-
          
             if r in (1, 2) and c in (1, 2):
                 score += 50
-
-           
+    
             elif r in (0, BOARD_SIZE - 1) and c in (0, BOARD_SIZE - 1):
                 score += 30
 
@@ -263,7 +264,6 @@ class StudentAgent(Agent):
         own_list = owners.tolist()
         size_list = sizes.tolist()
 
-        
         for line in lines:
 
             player_count = 0
@@ -363,7 +363,6 @@ class StudentAgent(Agent):
 
                     elif under_owner == o:
                         score -= size_weights[s] * 0.3
-
         
         for p_idx in (1, 2):
 
