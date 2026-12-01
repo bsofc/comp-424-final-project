@@ -46,7 +46,6 @@ class StudentAgent(Agent):
         if not valid_moves:
             return random_move(board, reserves, player, allow_moves=allow_moves)
 
-      
         for mv in valid_moves:
             b, r = copy_state(board, reserves)
             execute_move(b, r, player, mv, allow_moves)
