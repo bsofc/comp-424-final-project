@@ -60,7 +60,7 @@ class StudentAgent(Agent):
             return valid_moves[0]
 
         best_move = self._order_moves(board, valid_moves, opponent, None)[0]
-
+        #last_completed_depth = 0
     
         for depth in range(1, 16):
             if time.perf_counter() >= self.deadline:
@@ -76,13 +76,23 @@ class StudentAgent(Agent):
 
                 if move is not None:
                     best_move = move
+                #last_completed_depth = depth
 
                 if score >= 90000:
                     break
 
             except SearchTimeout:
                 break
-
+        #used to test heuristics and get the values into a csv
+        #if last_completed_depth > 0:
+        #   elapsed = time.perf_counter() - start
+        #   pathcsv = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sim6.csv")
+        #   write_header = not os.path.exists(pathcsv)
+        #   with open(pathcsv, "a", newline="") as f:
+        #   if write_header:
+        #       f.write("depth,nodes,elapsed_sec\n")
+        #   f.write(f"{last_completed_depth},{self.nodes_visited},{elapsed:.6f}\n")
+    
         return best_move
 
     def _alphabeta(self, board, reserves, depth,
