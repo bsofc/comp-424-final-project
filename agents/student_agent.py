@@ -14,6 +14,9 @@ EXACT = 0
 BETA = 1
 ALPHA = 2
 
+# Got some general inspiration on Solving Connect Four by Pascal Pons 
+# http://blog.gamesolver.org/solving-connect-four/07-transposition-table/
+
 class SearchTimeout(Exception):
     pass
 
@@ -45,11 +48,13 @@ class StudentAgent(Agent):
         win_length = int(WIN_LENGTH)
         lines = LINES[win_length]
 
+        #getting the valids moves 
         valid_moves = get_valid_moves(board, reserves, player, allow_moves)
 
         if not valid_moves:
-            return random_move(board, reserves, player, allow_moves=allow_moves)
+            return random_move(board, reserves, player, allow_moves=allow_moves) #not valid give a random bc otw strike :((
 
+        #checking if we have a win in the next ply 
         for mv in valid_moves:
             b, r = copy_state(board, reserves)
             execute_move(b, r, player, mv, allow_moves)
@@ -59,14 +64,15 @@ class StudentAgent(Agent):
         if len(valid_moves) == 1:
             return valid_moves[0]
 
-        best_move = self._order_moves(board, valid_moves, opponent, None)[0]
+        best_move = self._order_moves(board, valid_moves, opponent, None)[0] #taking first move ordered by priority
         #last_completed_depth = 0
     
-        for depth in range(1, 16):
-            if time.perf_counter() >= self.deadline:
+        for depth in range(1,16): 
+            if time.perf_counter() >= self.deadline: #making sure we have time avoids a strike
                 break
 
             try:
+                #getting best move from alphabeta
                 score, move = self._alphabeta(
                     board, reserves, depth,
                     -math.inf, math.inf,
@@ -78,10 +84,10 @@ class StudentAgent(Agent):
                     best_move = move
                 #last_completed_depth = depth
 
-                if score >= 90000:
+                if score >= 90000: #early stop a win can be forced yaay
                     break
 
-            except SearchTimeout:
+            except SearchTimeout: #also avoids a strike and returns the prev best move 
                 break
         #used to test heuristics and get the values into a csv
         #if last_completed_depth > 0:
@@ -95,6 +101,7 @@ class StudentAgent(Agent):
     
         return best_move
 
+
     def _alphabeta(self, board, reserves, depth,
                    alpha, beta, maximizing,
                    player, opponent, last_mover,
@@ -102,23 +109,24 @@ class StudentAgent(Agent):
 
         self.nodes_visited += 1
 
+        #check clock every 100 nodes 
         if self.nodes_visited % 100 == 0:
             if time.perf_counter() >= self.deadline:
                 raise SearchTimeout()
 
-        winner = check_winner(board, last_mover, win_length)
+        winner = check_winner(board, last_mover, win_length) #terminal win loss states 
 
         if winner == player:
-            return 100000 + depth, None
+            return 100000 + depth, None #faster wins
         elif winner == opponent:
-            return -100000 - depth, None
+            return -100000 - depth, None #slower loss
 
-        active_player = player if maximizing else opponent
+        active_player = player if maximizing else opponent #player is an int 1 or 2
         initial_alpha = alpha
 
-        key = state_key(board, reserves, active_player)
+        #use the transpose table 
+        key = state_key(board, reserves, active_player) 
         transpose_move = None
-
         transpose_entry = self.transpose.get(key)
 
         if transpose_entry is not None:
@@ -135,14 +143,15 @@ class StudentAgent(Agent):
                 if alpha >= beta:
                     return transpose_score, transpose_move
 
-        if depth == 0:
+        if depth == 0: #leafs
             return self.evaluate(board, reserves, player, opponent, win_length, lines), None
 
         valid_moves = get_valid_moves(board, reserves, active_player, allow_moves)
 
+        #no legals moves, more info on this in part 3 report 
         if not valid_moves:
             if allow_moves:
-                return (-100000 - depth if maximizing else 100000 + depth), None
+                return (-100000 - depth if maximizing else 100000 + depth), None 
             else:
                 opponent_moves = get_valid_moves(
                     board, reserves, 3 - active_player, allow_moves
@@ -160,70 +169,57 @@ class StudentAgent(Agent):
 
         other_player = opponent if active_player == player else player
 
-        ordered_moves = self._order_moves(
-            board, valid_moves, other_player, transpose_move
-        )
+        ordered_moves = self._order_moves(board, valid_moves, other_player, transpose_move) #helps with prunning
 
-        best_move = ordered_moves[0]
+        best_move = ordered_moves[0] 
 
         if maximizing:
             max_eval = -math.inf
 
             for move in ordered_moves:
-                next_board, next_reserves = copy_state(board, reserves)
+                next_board, next_reserves = copy_state(board, reserves) #copy of state to isolate rec mutations
 
-                execute_move(
-                    next_board, next_reserves,
-                    active_player, move, allow_moves
-                )
+                execute_move(next_board, next_reserves,active_player, move, allow_moves)
 
-                eval_score, _ = self._alphabeta(
-                    next_board, next_reserves, depth - 1,
-                    alpha, beta, False,
-                    player, opponent, active_player,
-                    allow_moves, win_length, lines
-                )
+                eval_score, _ = self._alphabeta(next_board, next_reserves, depth - 1,
+                                alpha, beta, False,player, opponent, active_player,
+                                allow_moves, win_length, lines)
 
                 if eval_score > max_eval:
                     max_eval = eval_score
                     best_move = move
 
                 alpha = max(alpha, eval_score)
-
                 if beta <= alpha:
                     break
 
             best_score = max_eval
 
-        else:
+        else: #minimizing similar to maximazing
             min_eval = math.inf
 
             for move in ordered_moves:
                 next_board, next_reserves = copy_state(board, reserves)
 
-                execute_move(
-                    next_board, next_reserves,
-                    active_player, move, allow_moves
-                )
+                execute_move(next_board, next_reserves,active_player, move, allow_moves)
+                
 
-                eval_score, _ = self._alphabeta(
-                    next_board, next_reserves, depth - 1,
-                    alpha, beta, True,
-                    player, opponent, active_player,
-                    allow_moves, win_length, lines
-                )
+                eval_score, _ = self._alphabeta(next_board, next_reserves, depth - 1,
+                                alpha, beta, True, player, opponent, active_player,
+                                allow_moves, win_length, lines)
 
                 if eval_score < min_eval:
                     min_eval = eval_score
                     best_move = move
 
                 beta = min(beta, eval_score)
-
+                
                 if beta <= alpha:
                     break
 
             best_score = min_eval
 
+        #bounds fot transpose table 
         if best_score <= initial_alpha:
             flag = ALPHA
         elif best_score >= beta:
@@ -231,34 +227,33 @@ class StudentAgent(Agent):
         else:
             flag = EXACT
 
-        self.transpose[key] = (
-            depth, flag, best_score, best_move
-        )
+        self.transpose[key] = (depth, flag, best_score, best_move) #save info 
 
         return best_score, best_move
 
     def _order_moves(self, board, moves, other_player, transpose_move):
-
         owners, sizes = top_view(board)
         own_list = owners.tolist()
         size_list = sizes.tolist()
 
-        def priority(m):
+        def priority(m):#prioritize cached moves from transpose first 
             if transpose_move is not None and m == transpose_move:
                 return 10000
 
             score = m.size * 10
-            r, c = m.dest
+            r, c= m.dest
           
+            #then capturing opp top pieces 
             if own_list[r][c] == other_player:
                 score += 75 + (2, 5, 10)[int(size_list[r][c])]
-         
+
+            #center and corner
             if r in (1, 2) and c in (1, 2):
                 score += 50
     
             elif r in (0, BOARD_SIZE - 1) and c in (0, BOARD_SIZE - 1):
                 score += 30
-
+            #from reserve
             if m.src is None:
                 score += 10
 
@@ -267,13 +262,17 @@ class StudentAgent(Agent):
         return sorted(moves, key=priority, reverse=True)
 
     def evaluate(self, b, r, p, o, win_length, lines):
-
+        #heuristics inspired by:
+        # https://stackoverflow.com/questions/51427156/how-to-solve-tic-tac-toe-4x4-game-using-minimax-algorithm-and-alpha-beta-pruning
+        # https://www.cs.trincoll.edu/~ram/cpsc352/notes/heuristics.html 
+        
         score = 0.0
 
         owners, sizes = top_view(b)
         own_list = owners.tolist()
         size_list = sizes.tolist()
 
+        #heuristic: line threat and winning
         for line in lines:
 
             player_count = 0
@@ -310,7 +309,8 @@ class StudentAgent(Agent):
 
                 if player_count == win_length - 1:
                     score += 40.0
-
+                    
+            #defensive penalizes opp when need it 
             elif opponent_count > 0 and player_count == 0:
                 score -= (15 ** opponent_count) + (opponent_large * 6)
 
@@ -318,20 +318,17 @@ class StudentAgent(Agent):
                     score -= 50.0
 
        
+       #constants 
         center_coords = {(1, 1), (1, 2), (2, 1), (2, 2)}
 
-        corner_coords = {
-            (0, 0), (0, BOARD_SIZE - 1),
-            (BOARD_SIZE - 1, 0), (BOARD_SIZE - 1, BOARD_SIZE - 1)
-        }
+        corner_coords = {(0, 0), (0, BOARD_SIZE - 1),(BOARD_SIZE - 1, 0), (BOARD_SIZE - 1, BOARD_SIZE - 1) }
 
-        outer_corner_cells = {
-            (0, 1), (0, 2), (1, 0), (1, 3),
-            (2, 0), (2, 3), (3, 1), (3, 2)
-        }
+        outer_corner_cells = {(0, 1), (0, 2), (1, 0), (1, 3),
+                            (2, 0), (2, 3), (3, 1), (3, 2)}
 
         size_weights = (2, 5, 10)
 
+       
         for row in range(BOARD_SIZE):
             for col in range(BOARD_SIZE):
 
@@ -339,7 +336,8 @@ class StudentAgent(Agent):
 
                 if owner == OBSTACLE:
                     continue
-
+                
+                 #heuristic for corners and center
                 if (row, col) in center_coords:
                     position_weight = 1.5
                     positional_bonus = 50
@@ -363,8 +361,8 @@ class StudentAgent(Agent):
                     score -= size_weights[top_size] * position_weight
                     score -= positional_bonus
 
+                #less for those underenath pieces 
                 stack = b[row, col]
-
                 for s in range(top_size):
                     under_owner = stack[s]
 
@@ -374,16 +372,11 @@ class StudentAgent(Agent):
                     elif under_owner == o:
                         score -= size_weights[s] * 0.3
         
+        #heuristic dont use stronger too early
         for p_idx in (1, 2):
-
             multiplier = 1 if p_idx == p else -1
 
-            left = (
-                r[p_idx, SMALL] * 20
-                + r[p_idx, MEDIUM] * 40
-                + r[p_idx, LARGE] * 60
-            ) * 0.45
-
+            left = (r[p_idx, SMALL] * 20 + r[p_idx, MEDIUM] * 40  + r[p_idx, LARGE] * 60 ) * 0.45
             score += left * multiplier
 
         return score
