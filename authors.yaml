@@ -1,11 +1,11 @@
-- name: "Beatriz Sofia Chu Pan"
-  mcgill_id: "261242513"
-  email: "beatriz.chupan@mail.mcgill.ca"
-
 - name: "Aarifah Islam"
   mcgill_id: "261234068"
   email: "aarifah.islam@mail.mcgill.ca"
-
+  
+- name: "Beatriz Sofia Chu Pan"
+  mcgill_id: "261242513"
+  email: "beatriz.chupan@mail.mcgill.ca"
+  
 - name: "Salma Oriane"
   mcgill_id: "261241751"
   email: "salma.oriane@mail.mcgill.ca"
